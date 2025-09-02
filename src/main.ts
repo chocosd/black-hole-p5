@@ -1,52 +1,76 @@
 import p5 from "p5";
+import { Starfield } from "./background";
 import { Blackhole } from "./blackhole";
 import { Photon } from "./photon";
 
-const C = 20;
-const gravitationalConstant = 4;
-const massOfStar = 3000;
-const deltaTimeStep = 0.1;
+// === Simulation constants (PascalCase) ===
+const SpeedOfLight = 20;
+const GravitationalConstant = 4;
+const BlackHoleMass = 3000;
+const DeltaTimeStep = 0.1;
+const PhotonRowSpacing = 14;
+const CanvasRightMargin = 24;
 
-let blackhole: Blackhole;
-let start: number;
+let blackHole: Blackhole;
+let starfieldBackground: Starfield;
+let photons: Photon[] = [];
 
-const particles: Photon[] = [];
+let parentElement: HTMLElement;
 
 new p5((sketch: p5) => {
-  (sketch.setup = () => {
-    blackhole = new Blackhole(
+  sketch.setup = () => {
+    parentElement =
+      (document.getElementById("app") as HTMLElement) || document.body;
+
+    sketch.createCanvas(1280, 800).parent(parentElement);
+    sketch.pixelDensity(Math.min(2, window.devicePixelRatio || 1));
+
+    // Background layers (pre-rendered twinkling stars)
+    starfieldBackground = new Starfield(sketch, sketch.width, sketch.height);
+
+    blackHole = new Blackhole(
       sketch,
-      400,
-      400,
-      massOfStar,
-      gravitationalConstant,
-      C
+      sketch.width / 2,
+      sketch.height / 2,
+      BlackHoleMass,
+      GravitationalConstant,
+      SpeedOfLight
     );
-    sketch.createCanvas(1280, 920);
-    sketch.ellipseMode(sketch.RADIUS);
-    sketch.noStroke();
 
-    renderParticles(sketch);
-  }),
-    (sketch.draw = () => {
-      sketch.background(0, 0, 25);
+    seedPhotons(sketch);
+  };
 
-      blackhole?.show?.();
+  sketch.draw = () => {
+    // Space backdrop
+    starfieldBackground.draw(sketch.frameCount);
 
-      particles.forEach((particle) => {
-        blackhole?.pull(particle, deltaTimeStep);
-        particle.update(deltaTimeStep);
-        particle.show();
-      });
-    });
+    // Singularity + rings + disk
+    blackHole.show();
+
+    // Photons update + draw
+    for (const photon of photons) {
+      blackHole.pull(photon, DeltaTimeStep);
+      photon.update(DeltaTimeStep);
+      photon.show();
+    }
+  };
 });
 
-function renderParticles(sketch: p5) {
-  start = sketch.height / 2;
-
-  for (let y = 0; y < start; y += 20) {
-    particles.push(new Photon(sketch, sketch.width - 20, y, C));
+function seedPhotons(sketch: p5) {
+  photons = [];
+  const numberOfRows = Math.max(
+    1,
+    Math.floor(sketch.height / PhotonRowSpacing)
+  );
+  for (let rowIndex = 0; rowIndex < numberOfRows; rowIndex++) {
+    const yPosition = (rowIndex + 0.5) * PhotonRowSpacing;
+    photons.push(
+      new Photon(
+        sketch,
+        sketch.width - CanvasRightMargin,
+        yPosition,
+        SpeedOfLight
+      )
+    );
   }
-
-  console.log(particles.length);
 }
